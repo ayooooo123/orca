@@ -42,6 +42,10 @@ const NODE_RUNTIME_INCLUDE = [
   'src/main/native-chat/paste-files/native-chat-paste-files.test.ts',
   'src/main/native-chat/agent-session-journal/**/*.test.ts',
   'src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-visual.test.ts',
+  // HyperDHT uses udx-native (uv_interface_addresses), which crashes Bun's N-API shim.
+  'src/main/runtime/rpc/transports/p2p/hyperdht-transport.test.ts',
+  'src/main/runtime/rpc/server/pairing/delegated-phone-server-offers.test.ts',
+  'src/main/runtime/rpc/server/pairing/loopback-pinned-pairing-offer.test.ts',
   // Bun on macOS fails its read-only directory case with ENOTEMPTY; Node passes it.
   ...(process.platform === 'darwin'
     ? ['config/scripts/worktree-storage/reclaim-worktree-generated-files.test.mjs']

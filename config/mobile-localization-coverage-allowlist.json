@@ -791,5 +791,33 @@
     "text": "https://github.com/owner/repo",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "mobile/src/diagnostics/connection-diagnostics-submission.ts",
+    "kind": "object-property:error",
+    "text": "Diagnostics upload is disabled in this build.",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/transport/p2p/mobile-p2p-endpoint-supervisor.ts",
+    "kind": "object-property:message",
+    "text": "Connected via Holepunch P2P",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/transport/p2p/mobile-p2p-endpoint-supervisor.ts",
+    "kind": "object-property:message",
+    "text": "Holepunch P2P dial failed; retrying",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/transport/p2p/mobile-p2p-rpc-session.ts",
+    "kind": "object-property:message",
+    "text": "P2P health check failed",
+    "dynamic": false,
+    "count": 1
   }
 ]

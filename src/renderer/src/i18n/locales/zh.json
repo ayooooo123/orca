@@ -1360,9 +1360,7 @@
       "signInFailed": "无法登录控制台",
       "signInFailedDetail": "浏览器仍然打开了控制台，请在其中登录后继续"
     },
-    "mobile": {
-      "teamDisabledRelay": "你的团队已关闭 Orca Relay，请使用局域网"
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "你的团队已关闭“计算机控制”"
     },
@@ -12621,20 +12619,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "就绪",
-          "connecting": "正在连接",
-          "available": "可用",
-          "reconnecting": "正在重新连接",
           "unavailable": "不可用",
           "signIn": "登录以使用 Relay",
           "localDescription": "手机必须连接此 Wi‑Fi 或通过 Tailscale，无需账号",
           "pathGroup": "手机访问此电脑的方式",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "手机可通过蜂窝网络或任意 Wi‑Fi 连接，仅 Relay 需要登录",
-          "relayUnavailable": "此版本不支持 Orca Relay，请使用局域网",
           "signInAgain": "重新登录",
           "localTitle": "局域网",
           "retrying": "正在重试",
-          "relayCell": "中继单元",
           "relaySignInDetail": "将此桌面登录到 Orca，并通过 Orca 的服务器路由手机，LAN 无需账户"
         },
         "MobilePairingSetupSection": {

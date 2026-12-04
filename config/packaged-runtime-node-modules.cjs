@@ -43,6 +43,7 @@ const PACKAGED_RUNTIME_PACKAGE_ROOTS = [
   '@linear/sdk',
   '@orca/process-host',
   '@parcel/watcher',
+  'hyperdht',
   'i18next',
   'iconv-lite',
   'jschardet',
@@ -828,6 +829,7 @@ function prunePackagedRuntimeNodeModules(resourcesDir, electronPlatformName, ele
   adoptPackagedNativeBuildEntries(resourcesDir, electronPlatformName, architecture)
   prunePackagedNodePty(resourcesDir, electronPlatformName, architecture)
   prunePackagedParcelWatcher(resourcesDir, electronPlatformName, architecture)
+  prunePackagedHolepunchPrebuilds(resourcesDir, electronPlatformName, architecture)
   // Why before the filename walk: zod/src is deleted wholesale, so walking it first is wasted work.
   prunePackagedZodSources(resourcesDir)
   prunePackagedBuildOnlyArtifacts(resourcesDir)
@@ -841,6 +843,35 @@ function prunePackagedRuntimeNodeModules(resourcesDir, electronPlatformName, ele
     throw new Error(
       `Pruning packaged node_modules deleted files these imports load:\n${brokenReferences.join('\n')}`
     )
+  }
+}
+
+function prunePackagedHolepunchPrebuilds(resourcesDir, electronPlatformName, architecture) {
+  const nodeModulesDir = join(resourcesDir, 'node_modules')
+  if (!existsSync(nodeModulesDir)) {
+    return
+  }
+  const targetPrefix = `${electronPlatformName}-${architecture}`
+  for (const pkgEntry of readdirSync(nodeModulesDir, { withFileTypes: true })) {
+    if (!pkgEntry.isDirectory()) {
+      continue
+    }
+    const pkgName = pkgEntry.name
+    if (pkgName !== 'udx-native' && pkgName !== 'sodium-native' && !pkgName.startsWith('bare-')) {
+      continue
+    }
+    const prebuildsDir = join(nodeModulesDir, pkgName, 'prebuilds')
+    if (!existsSync(prebuildsDir)) {
+      continue
+    }
+    for (const entry of readdirSync(prebuildsDir, { withFileTypes: true })) {
+      const keep =
+        entry.name === targetPrefix ||
+        (electronPlatformName === 'linux' && entry.name === `${targetPrefix}-musl`)
+      if (!keep) {
+        rmSync(join(prebuildsDir, entry.name), { recursive: true, force: true })
+      }
+    }
   }
 }
 

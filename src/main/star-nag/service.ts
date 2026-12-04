@@ -24,8 +24,6 @@ const STAR_NAG_COOLDOWN_MS = STAR_NAG_COOLDOWN_DAYS * 24 * 60 * 60 * 1000
 type StarNagSurface = 'card' | 'toast'
 
 export class StarNagService {
-  private store: Store
-  private stats: StatsCollector
   private disposeStatsListener: (() => void) | null = null
   // After broadcast, renderer owns dismissal/star; suppress repeated gh probes on every above-threshold agent spawn.
   private promptVisible = false
@@ -37,9 +35,10 @@ export class StarNagService {
   private promptSession: StarNagPromptSession | null = null
   private agentValueMoment: StarNagAgentValueMoment
 
-  constructor(store: Store, stats: StatsCollector) {
-    this.store = store
-    this.stats = stats
+  constructor(
+    private store: Store,
+    private stats: StatsCollector
+  ) {
     this.agentValueMoment = new StarNagAgentValueMoment({
       store,
       isEvaluating: () => this.evaluating,
@@ -55,6 +54,10 @@ export class StarNagService {
   }
 
   start(): void {
+    const starNagEnabled = false
+    if (!starNagEnabled) {
+      return
+    }
     ensureStarNagBaseline(this.store, this.stats)
     this.disposeStatsListener = this.stats.onAgentStarted((total) => {
       this.handleAgentSpawned(total)

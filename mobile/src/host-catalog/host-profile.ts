@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 import {
   MobileRelayEndpointSchema,
   type MobileRelayEndpoint
@@ -30,7 +30,16 @@ export type HostProfile = {
   lastConnected: number
   /** Relay routing, joined from the overlay; only `setRelayRouting` and pairing write it. */
   relay?: MobileRelayEndpoint
+  /** Holepunch HyperDHT peer public key (not a secret; stored directly in host metadata). */
+  p2p?: HostP2PEndpoint
 }
+
+export const HostP2PEndpointSchema = z.object({
+  v: z.literal(1),
+  peerPublicKeyB64: z.string().min(1)
+})
+
+export type HostP2PEndpoint = z.infer<typeof HostP2PEndpointSchema>
 
 export type HostDirectEndpointOrigin = 'host' | 'manual'
 
@@ -66,7 +75,8 @@ export const HostProfileSchema = z.object({
   deviceToken: z.string().min(1),
   publicKeyB64: z.string().min(1),
   lastConnected: z.number().finite(),
-  relay: MobileRelayEndpointSchema.optional()
+  relay: MobileRelayEndpointSchema.optional(),
+  p2p: salvagedOptional('p2p', HostP2PEndpointSchema).optional()
 })
 
 // Never persist deviceToken in AsyncStorage; join it from Keychain when loading the host.
@@ -77,7 +87,8 @@ export const StoredHostProfileSchema = z.object({
   endpoint: z.string().min(1),
   directEndpointOrigin: directEndpointOriginField,
   publicKeyB64: z.string().min(1),
-  lastConnected: z.number().finite()
+  lastConnected: z.number().finite(),
+  p2p: salvagedOptional('p2p', HostP2PEndpointSchema).optional()
 })
 
 export type StoredHostProfile = z.infer<typeof StoredHostProfileSchema>

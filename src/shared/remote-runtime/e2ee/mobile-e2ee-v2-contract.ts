@@ -1,7 +1,7 @@
 export const MOBILE_E2EE_V2_PROTOCOL = 'orca-mobile-e2ee'
 export const MOBILE_E2EE_V2_TRANSCRIPT_DOMAIN = 'orca-mobile-e2ee/v2/transcript'
 
-export type MobileE2EETransport = 'direct' | 'relay'
+export type MobileE2EETransport = 'direct' | 'relay' | 'p2p'
 export type MobileE2EEPayloadKind = 'text' | 'binary'
 export type MobileE2EEV2Cipher = 'xsalsa20-poly1305' | 'aes-256-gcm'
 
@@ -11,6 +11,7 @@ export type MobileE2EEV2Context = {
   responder: 'desktop'
   transport: MobileE2EETransport
   relayHostId?: string
+  p2pPeerKeyB64?: string
 }
 
 export type MobileE2EEV2Hello = {
@@ -112,13 +113,19 @@ export function encodeMobileE2EEV2Transcript(handshake: MobileE2EEV2Handshake): 
   const contextFields = (
     prefix: 'mobile-to-desktop' | 'desktop-to-mobile',
     ctx: MobileE2EEV2Context
-  ): [string, Uint8Array][] => [
-    [`${prefix}.context.protocol`, utf8(ctx.protocol)],
-    [`${prefix}.context.initiator`, utf8(ctx.initiator)],
-    [`${prefix}.context.responder`, utf8(ctx.responder)],
-    [`${prefix}.context.transport`, utf8(ctx.transport)],
-    [`${prefix}.context.relay-host-id`, utf8(ctx.relayHostId ?? '')]
-  ]
+  ): [string, Uint8Array][] => {
+    const entries: [string, Uint8Array][] = [
+      [`${prefix}.context.protocol`, utf8(ctx.protocol)],
+      [`${prefix}.context.initiator`, utf8(ctx.initiator)],
+      [`${prefix}.context.responder`, utf8(ctx.responder)],
+      [`${prefix}.context.transport`, utf8(ctx.transport)],
+      [`${prefix}.context.relay-host-id`, utf8(ctx.relayHostId ?? '')]
+    ]
+    if (ctx.transport === 'p2p' && ctx.p2pPeerKeyB64) {
+      entries.push([`${prefix}.context.p2p-peer-key`, utf8(ctx.p2pPeerKeyB64)])
+    }
+    return entries
+  }
   const fields: [string, Uint8Array][] = [
     ['domain', utf8(MOBILE_E2EE_V2_TRANSCRIPT_DOMAIN)],
     ['mobile-to-desktop.type', utf8(hello.type)],
@@ -166,7 +173,9 @@ function parseContext(value: unknown): MobileE2EEV2Context | null {
   const keys =
     transport === 'relay'
       ? ['protocol', 'initiator', 'responder', 'transport', 'relayHostId']
-      : ['protocol', 'initiator', 'responder', 'transport']
+      : transport === 'p2p'
+        ? ['protocol', 'initiator', 'responder', 'transport', 'p2pPeerKeyB64']
+        : ['protocol', 'initiator', 'responder', 'transport']
   if (!isExactRecord(value, keys)) {
     return null
   }
@@ -174,7 +183,7 @@ function parseContext(value: unknown): MobileE2EEV2Context | null {
     value.protocol !== MOBILE_E2EE_V2_PROTOCOL ||
     value.initiator !== 'mobile' ||
     value.responder !== 'desktop' ||
-    (transport !== 'direct' && transport !== 'relay')
+    (transport !== 'direct' && transport !== 'relay' && transport !== 'p2p')
   ) {
     return null
   }
@@ -182,6 +191,9 @@ function parseContext(value: unknown): MobileE2EEV2Context | null {
     transport === 'relay' &&
     (typeof value.relayHostId !== 'string' || !BASE64URL_16_PATTERN.test(value.relayHostId))
   ) {
+    return null
+  }
+  if (transport === 'p2p' && !decodeCanonicalBase64Bytes(value.p2pPeerKeyB64, 32)) {
     return null
   }
   return value as MobileE2EEV2Context
@@ -245,7 +257,8 @@ function contextsEqual(left: MobileE2EEV2Context, right: MobileE2EEV2Context): b
     left.initiator === right.initiator &&
     left.responder === right.responder &&
     left.transport === right.transport &&
-    left.relayHostId === right.relayHostId
+    left.relayHostId === right.relayHostId &&
+    left.p2pPeerKeyB64 === right.p2pPeerKeyB64
   )
 }
 
@@ -266,23 +279,19 @@ function decodeCanonicalBase64Bytes(value: unknown, length: number): Uint8Array 
   }
 }
 
-function encodeBase64(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-}
+const encodeBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes))
 
-function encodeNumberList(values: readonly number[]): Uint8Array {
-  return concatBytes([uint32(values.length), ...values.map(uint32)])
-}
+const encodeNumberList = (values: readonly number[]): Uint8Array =>
+  concatBytes([uint32(values.length), ...values.map(uint32)])
 
-function encodeStringList(values: readonly string[]): Uint8Array {
-  return concatBytes([
+const encodeStringList = (values: readonly string[]): Uint8Array =>
+  concatBytes([
     uint32(values.length),
     ...values.map((value) => {
       const bytes = utf8(value)
       return concatBytes([uint32(bytes.length), bytes])
     })
   ])
-}
 
 function uint32(value: number): Uint8Array {
   const bytes = new Uint8Array(4)

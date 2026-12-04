@@ -52,6 +52,13 @@ export abstract class UpdaterScheduling extends UpdaterCheckFailure {
 
   /** Returns false when the check was deferred instead of launched, so timer-driven callers can re-arm. */
   protected runBackgroundUpdateCheck(
+    _nudgeId: string | null = this.getPersistedPendingUpdateNudgeId()
+  ): boolean {
+    this.sendStatus({ state: 'not-available' })
+    return false
+  }
+
+  protected _disabledRunBackgroundUpdateCheck(
     nudgeId: string | null = this.getPersistedPendingUpdateNudgeId()
   ): boolean {
     if (!this.areBackgroundUpdateChecksEnabled()) {

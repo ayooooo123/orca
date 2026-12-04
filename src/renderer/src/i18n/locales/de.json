@@ -2099,9 +2099,7 @@
       "signInFailed": "Anmeldung an der Konsole fehlgeschlagen",
       "signInFailedDetail": "Der Browser hat sie trotzdem geöffnet. Dort anmelden, um fortzufahren."
     },
-    "mobile": {
-      "teamDisabledRelay": "Orca Relay ist vom Team ausgeschaltet. LAN verwenden."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Computer Use ist vom Team ausgeschaltet."
     },
@@ -13468,20 +13466,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Bereit",
-          "connecting": "Verbindung wird hergestellt",
-          "available": "Verfügbar",
-          "reconnecting": "Wird erneut verbunden",
           "unavailable": "Nicht verfügbar",
           "pathGroup": "Verbindungsweg vom Smartphone zu diesem Computer",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "Das Smartphone kann Mobilfunk oder ein beliebiges WLAN nutzen. Eine Anmeldung ist nur für Relay erforderlich.",
-          "relayUnavailable": "Orca Relay ist in diesem Build nicht verfügbar. LAN verwenden.",
           "signIn": "Für Relay anmelden",
           "signInAgain": "Erneut anmelden",
           "localTitle": "LAN",
           "localDescription": "Das Smartphone muss mit diesem WLAN oder über Tailscale verbunden sein. Kein Konto erforderlich.",
           "retrying": "Erneuter Versuch",
-          "relayCell": "Relay-Zelle",
           "relaySignInDetail": "Meldet diesen Desktop bei Orca an und leitet die Smartphone-Verbindung über die Server von Orca. Für LAN ist kein Konto erforderlich."
         },
         "MobilePairingSetupSection": {

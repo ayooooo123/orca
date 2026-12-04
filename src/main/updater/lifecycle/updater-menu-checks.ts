@@ -13,7 +13,11 @@ import { isPendingTeamRestart, ReleaseFeedPreflightError } from './updater-state
 import type { UpdateCheckVariant } from './updater-types'
 
 export abstract class UpdaterMenuChecks extends UpdaterScheduling {
-  protected checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
+  protected checkForUpdatesFromMenu(_options?: UpdateCheckOptions): void {
+    this.sendStatus({ state: 'not-available', userInitiated: true })
+  }
+
+  protected _disabledCheckForUpdatesFromMenu(options?: UpdateCheckOptions): void {
     if (
       this.pendingQuitAndInstallTimer ||
       this.quitAndInstallInProgress ||

@@ -2,7 +2,9 @@ import { isTailscaleEndpoint } from '../../../../src/shared/remote-runtime/remot
 import type { RpcClient } from '../rpc/rpc-client-contract'
 import type { MobileConnectionPath } from '../connection/stable-logical-rpc-client'
 
-export function directPathForEndpoint(endpoint: string): Exclude<MobileConnectionPath, 'relay'> {
+export function directPathForEndpoint(
+  endpoint: string
+): Exclude<MobileConnectionPath, 'relay' | 'p2p'> {
   return isTailscaleEndpoint(endpoint) ? 'tailscale' : 'lan'
 }
 

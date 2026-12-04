@@ -242,6 +242,7 @@
     "@linear/sdk": "^97.0.0",
     "@orca/process-host": "workspace:*",
     "@parcel/watcher": "^2.5.6",
+    "hyperdht": "^6.37.0",
     "i18next": "^26.7.2",
     "iconv-lite": "0.7.3",
     "jschardet": "3.1.4",

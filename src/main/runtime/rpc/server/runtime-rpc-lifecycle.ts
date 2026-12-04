@@ -1,8 +1,5 @@
 import { stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { AGENT_LAUNCH_RUNTIME_CAPABILITY } from '../../../../shared/agent-launch/contracts/agent-launch-runtime-capability'
-import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../../../shared/workspace-layout/layout-owner-switch'
-import { placeUnshownLiveTerminalsBestEffort } from '../../terminal/adoption/unshown-live-terminal-placement'
 import type { RuntimeTransportMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import type { RpcTransport } from '../transport'
 import { UnixSocketTransport } from '../transports/unix-socket-transport'
@@ -18,8 +15,11 @@ import {
 } from '../transports/websocket/ws-fallback-port-store'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
+import { hasPairedP2PMobileDevice, startRuntimeP2PTransport } from './runtime-rpc-p2p-lifecycle'
+import type { HyperDHTTransport } from '../transports/p2p/hyperdht-transport'
 import { UnpairedDeviceAuthThrottle } from '../mobile/unpaired-device-auth-throttle'
-import { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
+import type { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
+import { createRuntimeMobileSocketWiring } from './runtime-rpc-mobile-wiring'
 import { createServeNetworkSourceGuard } from './serve-network-source-policy'
 import { RuntimeRpcWebSocketDispatch } from './runtime-rpc-websocket-dispatch'
 import {
@@ -122,6 +122,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
         // Servers that came into contact before the phone list was readable are checked now.
         this.queueRelayPhonesChanged()
         this.e2eeKeypair = pairingIdentity.e2eeKeypair
+        this.p2pKeypair = pairingIdentity.p2pKeypair
         this.pairingInitializationFailure = null
         this.hostDescriptor = await loadHostDescriptor(this.userDataPath)
         publishHostDescriptor(this.runtime.getRuntimeId(), this.hostDescriptor)
@@ -148,6 +149,15 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
           }
           activeTransports.push(transport)
           transportsMeta.push({ kind: 'websocket', endpoint })
+          if (
+            this.enableP2P &&
+            this.p2pKeypair &&
+            hasPairedP2PMobileDevice(pairingIdentity.deviceRegistry)
+          ) {
+            void this.ensureP2PTransportStarted().catch((p2pError) => {
+              console.warn('[runtime] Failed to start Holepunch P2P transport:', p2pError)
+            })
+          }
         } catch (error) {
           // WS is supplementary; keep Unix transport serving if it fails.
           console.error('[runtime] Failed to start WebSocket transport:', error)
@@ -249,72 +259,71 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
       onTrigger: () => this.onUnpairedDeviceAuthFailure?.()
     })
     const connectionLog = this.startClientConnectionLog()
-    const mobileSocketWiring = new MobileSocketWiring({
+    const mobileSocketWiring = createRuntimeMobileSocketWiring({
+      runtime: this.runtime,
       deviceRegistry,
       e2eeKeypair,
-      onText: (socket, plaintext, reply, sendBinary) => {
-        void this.trackSocketRequest(socket, plaintext, reply, () =>
-          this.handleWebSocketMessage(
-            plaintext,
-            reply,
-            sendBinary,
-            undefined,
-            socket.ws,
-            socket.device.deviceToken ?? null,
-            socket
-          )
-        )
-      },
-      onBinary: (socket, bytes) => {
-        this.handleWebSocketBinaryMessage(bytes, socket.ws)
-      },
-      onReady: (socket) => {
-        connectionLog.record('connected', socket)
-        if (socket.transport.transport === 'direct') {
-          this.authenticatedSourceRecorder.note(socket.transport.sourceClass)
-        }
-        this.mobileRelayPairingProvider?.onDemandStateChanged?.()
-        if (socket.clientCapabilities.includes(AGENT_LAUNCH_RUNTIME_CAPABILITY)) {
-          this.runtime.noteAgentLaunchClientReady?.()
-        }
-        // Publish every live host terminal as a tab on attach.
-        if (ORCA_LAYOUT_OWNER_IS_MAIN) {
-          void placeUnshownLiveTerminalsBestEffort(this.runtime)
-        }
-        // Update capabilities once per socket; only phones send their own later update.
-        if (socket.device.scope === 'runtime') {
-          this.noteRemoteRuntimeClientReady(socket)
-          this.runtime.sidebarFacts?.noteRuntimeClient(
-            socket.connectionId,
-            socket.clientCapabilities
-          )
-        }
-      },
-      onClose: (socket, hasOtherConnections) => {
-        if (!socket) {
-          return
-        }
-        this.abortWebSocketDispatches(socket.ws)
-        this.mobileDesktopRelay?.closePhoneConnection(socket.connectionId)
-        // Stream cleanup is socket-scoped; disconnect state spans all transports for that device.
-        this.runtime.cleanupSubscriptionsForConnection(socket.connectionId)
-        // Optional: runtime stand-ins without staged saves must still close cleanly.
-        void this.runtime.stagedFileSaves?.abortConnection(socket.connectionId)
-        this.binaryMessageRouter.deleteConnection(socket.connectionId)
-        this.declaredDesktopClients.forget(socket.connectionId)
-        connectionLog.record('disconnected', socket)
-        if (!hasOtherConnections) {
-          this.runtime.onClientDisconnected(socket.device.clientId)
-        }
-      },
-      // Relay handles authorization upstream; only direct failures prompt local re-pairing.
-      onUnpairedDeviceAuthFailure: (metadata) => {
-        if (metadata.transport === 'direct') {
-          this.unpairedDeviceAuthThrottle?.recordFailure()
-        }
-      }
+      onRecordConnection: (event, socket) => connectionLog.record(event, socket),
+      onAuthenticatedDirectSource: (sourceClass) =>
+        this.authenticatedSourceRecorder.note(sourceClass),
+      onDemandStateChanged: () => this.mobileRelayPairingProvider?.onDemandStateChanged?.(),
+      onClosePhoneConnection: (connectionId) =>
+        this.mobileDesktopRelay?.closePhoneConnection(connectionId),
+      onDeleteBinaryConnection: (connectionId) =>
+        this.binaryMessageRouter.deleteConnection(connectionId),
+      onForgetDeclaredDesktopClient: (connectionId) =>
+        this.declaredDesktopClients.forget(connectionId),
+      onUnpairedAuthFailure: () => this.unpairedDeviceAuthThrottle?.recordFailure(),
+      trackSocketRequest: this.trackSocketRequest.bind(this),
+      handleWebSocketMessage: this.handleWebSocketMessage.bind(this),
+      handleWebSocketBinaryMessage: this.handleWebSocketBinaryMessage.bind(this),
+      noteRemoteRuntimeClientReady: this.noteRemoteRuntimeClientReady.bind(this),
+      abortWebSocketDispatches: this.abortWebSocketDispatches.bind(this)
     })
     this.mobileSocketWiring = mobileSocketWiring
     return mobileSocketWiring
+  }
+
+  getP2PPublicKey(): string | null {
+    return this.p2pKeypair?.publicKeyB64 ?? null
+  }
+
+  protected ensureP2PTransportStarted(): Promise<HyperDHTTransport | null> {
+    if (!this.enableP2P || !this.p2pKeypair || this.stopping) {
+      return Promise.resolve(null)
+    }
+    if (this.p2pTransport?.isListening) {
+      return Promise.resolve(this.p2pTransport)
+    }
+    if (this.p2pStartPromise) {
+      return this.p2pStartPromise
+    }
+    const { deviceRegistry, e2eeKeypair, p2pKeypair } = this
+    if (!deviceRegistry || !e2eeKeypair) {
+      return Promise.resolve(null)
+    }
+    const startPromise = startRuntimeP2PTransport({
+      keypair: p2pKeypair,
+      bootstrap: this.p2pBootstrap,
+      isCandidateFenced: () => this.candidateFenced,
+      isStopping: () => this.stopping,
+      mobileSocketWiring: this.ensureMobileSocketWiring(deviceRegistry, e2eeKeypair)
+    })
+      .then((started) => {
+        if (!started) {
+          return null
+        }
+        this.detachP2PWiring = started.detach
+        this.p2pTransport = started.transport
+        this.activeTransports.push(started.transport)
+        return started.transport
+      })
+      .finally(() => {
+        if (this.p2pStartPromise === startPromise) {
+          this.p2pStartPromise = null
+        }
+      })
+    this.p2pStartPromise = startPromise
+    return startPromise
   }
 }

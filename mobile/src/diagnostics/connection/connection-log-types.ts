@@ -1,6 +1,6 @@
 export type ConnectionLogLevel = 'info' | 'success' | 'warn' | 'error'
 
-export type MobileConnectionDiagnosticPath = 'lan' | 'tailscale' | 'relay'
+export type MobileConnectionDiagnosticPath = 'lan' | 'tailscale' | 'relay' | 'p2p'
 
 export type ConnectionDiagnosticCode =
   | 'native-render-failed'

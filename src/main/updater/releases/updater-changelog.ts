@@ -25,10 +25,15 @@ function hasRichContent(entry: ChangelogEntry): boolean {
 }
 
 // Electron net.fetch honors app proxy/certificate settings and avoids renderer CORS.
+const REMOTE_CHANGELOG_ENABLED = false
+
 export async function fetchChangelog(
   incomingVersion: string,
   localVersion: string
 ): Promise<ChangelogData | null> {
+  if (!REMOTE_CHANGELOG_ENABLED) {
+    return null
+  }
   const res = await net.fetch('https://orca.dev/whats-new/changelog.json', {
     signal: AbortSignal.timeout(5000)
   })

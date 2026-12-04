@@ -17,6 +17,7 @@ export type PairedE2EEV2ClientSessionArgs = {
   desktopPublicKeyB64: string
   transport: MobileE2EETransport
   relayHostId?: string
+  p2pPeerKeyB64?: string
   clientNonce?: Uint8Array
   clientKeyPair?: PairedE2EEKeyPair
   ciphers?: readonly MobileE2EEV2Cipher[]
@@ -76,7 +77,8 @@ export class PairedE2EEV2ClientSession {
           initiator: 'mobile',
           responder: 'desktop',
           transport: args.transport,
-          ...(args.relayHostId ? { relayHostId: args.relayHostId } : {})
+          ...(args.relayHostId ? { relayHostId: args.relayHostId } : {}),
+          ...(args.p2pPeerKeyB64 ? { p2pPeerKeyB64: args.p2pPeerKeyB64 } : {})
         }
       }
     )

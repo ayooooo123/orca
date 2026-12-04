@@ -26,12 +26,11 @@ import {
   connectMobileRelayForPairing,
   type PairingCandidateClient
 } from './mobile-relay-physical-client'
-import { racePairingCandidates, type PairingCandidate } from './pairing-candidate-race'
-import { attributePairingLogPath } from '../diagnostics/connection/pairing-log-path'
+import { connectMobileP2PForPairing } from './mobile-p2p-physical-client'
+import { racePairingCandidates } from './pairing-candidate-race'
 import { resolvePairingInviteThroughDirector } from './mobile-relay-invite-director'
-import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
 import { createPairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
-import { redactSocketEndpoint } from '../diagnostics/connection/socket-event-debug'
+import { buildPreProfilePairingCandidates } from './pre-profile-pairing-candidates'
 import { assertCommittedInstall, directHost, relayHost } from './pairing-relay-host'
 import { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
 import { adoptExchangedToken, exchangePairingTicket } from './pairing-ticket-exchange'
@@ -47,6 +46,7 @@ export type PreProfilePairingAttempt = {
 type Dependencies = {
   connectDirect: typeof connect
   connectRelay: typeof connectMobileRelayForPairing
+  connectP2P: typeof connectMobileP2PForPairing
   resolveInviteDirector: typeof resolvePairingInviteThroughDirector
   resolveHostIdentity: typeof resolvePairingHostIdentity
   savePairedHost: typeof savePairedHost
@@ -65,6 +65,7 @@ type Dependencies = {
 const defaultDependencies: Dependencies = {
   connectDirect: connect,
   connectRelay: connectMobileRelayForPairing,
+  connectP2P: connectMobileP2PForPairing,
   resolveInviteDirector: resolvePairingInviteThroughDirector,
   resolveHostIdentity: resolvePairingHostIdentity,
   savePairedHost,
@@ -188,51 +189,24 @@ async function runPairing(
     assertActive(isDisposed)
   }
 
-  const directClient = dependencies.connectDirect(
-    offer.endpoint,
-    offer.deviceToken,
-    offer.publicKeyB64,
-    { ...connectOptions, onLog: attributePairingLogPath('direct', connectOptions?.onLog) }
-  )
-  clients.add(directClient)
-  const candidates: PairingCandidate[] = [{ path: 'direct', client: directClient }]
   const log = createPairingRelayLogger(connectOptions?.onLog)
-  if (journal) {
-    log(
-      'info',
-      'Relay: pairing candidate started',
-      redactSocketEndpoint(journal.metadata.relay.cellUrl)
-    )
-    const relayClient = createRecoveringPairingRelayCandidate({
-      journal,
-      connect: (relay, onLog) =>
-        dependencies.connectRelay({
-          relay,
-          deviceToken: offer.deviceToken,
-          desktopPublicKeyB64: offer.publicKeyB64,
-          onLog
-        }),
-      resolveDirector: (relay) => dependencies.resolveInviteDirector({ relay }),
-      persistMove: async (relay) => {
-        journal = {
-          ...journal!,
-          metadata: {
-            ...journal!.metadata,
-            relay: {
-              ...journal!.metadata.relay,
-              cellUrl: relay.cellUrl,
-              assignmentEpoch: relay.assignmentEpoch
-            }
-          }
-        }
-        await dependencies.updateJournal(journal.metadata.journalId, () => journal!.metadata)
-      },
-      now: dependencies.now,
-      onLog: attributePairingLogPath('relay', connectOptions?.onLog)
-    })
-    clients.add(relayClient)
-    candidates.push({ path: 'relay', client: relayClient })
-  }
+  const candidates = buildPreProfilePairingCandidates({
+    offer,
+    connectOptions,
+    platform: dependencies.platform,
+    journal,
+    clients,
+    log,
+    connectDirect: dependencies.connectDirect,
+    connectP2P: dependencies.connectP2P,
+    connectRelay: dependencies.connectRelay,
+    resolveInviteDirector: dependencies.resolveInviteDirector,
+    onJournalUpdated: async (next) => {
+      journal = next
+      await dependencies.updateJournal(next.metadata.journalId, () => next.metadata)
+    },
+    now: dependencies.now
+  })
   const winner = await racePairingCandidates(candidates)
   log('success', 'Pairing path selected', `winner: ${winner.path}`)
   assertActive(isDisposed)
@@ -246,15 +220,18 @@ async function runPairing(
       log
     })
 
-  if (!journal) {
+  if (!journal || winner.path === 'p2p') {
     const deviceToken = await exchangeTicket()
     assertActive(isDisposed)
     await dependencies.savePairedHost({ ...directHost(offer, hostId, hostName, now), deviceToken })
+    if (journal) {
+      await dependencies.clearJournal(journal.metadata.journalId)
+    }
     recordWinnerDescriptor(dependencies, hostId, winner.status)
     return { hostId }
   }
 
-  journal = {
+  let activeJournal: MobileRelayPairingJournal = {
     ...journal,
     metadata: {
       ...journal.metadata,
@@ -262,10 +239,11 @@ async function runPairing(
       authorizationMode: winner.path === 'direct' ? 'authenticated-direct' : 'relay-basis'
     }
   }
-  await dependencies.updateJournal(journal.metadata.journalId, () => journal!.metadata)
+  journal = activeJournal
+  await dependencies.updateJournal(activeJournal.metadata.journalId, () => activeJournal.metadata)
   const provision = await relayCredentialProvision.request(winner.client, {
-    reqId: journal.metadata.installReqId,
-    newResumeTokenHash: journal.metadata.pendingResumeTokenHash
+    reqId: activeJournal.metadata.installReqId,
+    newResumeTokenHash: activeJournal.metadata.pendingResumeTokenHash
   })
   if (isPairingRelayRpcUnavailable(provision)) {
     if (winner.path !== 'direct') {
@@ -276,13 +254,13 @@ async function runPairing(
     const deviceToken = await exchangeTicket()
     assertActive(isDisposed)
     await dependencies.savePairedHost({ ...directHost(offer, hostId, hostName, now), deviceToken })
-    await dependencies.clearJournal(journal.metadata.journalId)
+    await dependencies.clearJournal(activeJournal.metadata.journalId)
     recordWinnerDescriptor(dependencies, hostId, winner.status)
     return { hostId }
   }
   const installed = relayCredentialProvision.interpret(provision)
   const endpointsReply = await relayPairingEndpointsRead.request(winner.client, {
-    installReqId: journal.metadata.installReqId
+    installReqId: activeJournal.metadata.installReqId
   })
   const endpoints = relayPairingEndpointsRead.interpret(endpointsReply)
   assertCommittedInstall(endpoints.installStatus, installed)
@@ -290,11 +268,18 @@ async function runPairing(
     throw new Error('desktop returned no relay endpoint after credential install')
   }
   assertActive(isDisposed)
-  journal = await adoptExchangedToken(journal, await exchangeTicket(), dependencies.saveJournal)
+  activeJournal = await adoptExchangedToken(
+    activeJournal,
+    await exchangeTicket(),
+    dependencies.saveJournal
+  )
+  journal = activeJournal
   assertActive(isDisposed)
-  await dependencies.writeCredentialBundle(promotePairingJournalCredential({ journal, installed }))
-  await dependencies.savePairedHost(relayHost(journal, endpoints.relay))
-  await dependencies.clearJournal(journal.metadata.journalId)
+  await dependencies.writeCredentialBundle(
+    promotePairingJournalCredential({ journal: activeJournal, installed })
+  )
+  await dependencies.savePairedHost(relayHost(activeJournal, endpoints.relay))
+  await dependencies.clearJournal(activeJournal.metadata.journalId)
   recordWinnerDescriptor(dependencies, hostId, winner.status)
   return { hostId }
 }

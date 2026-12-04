@@ -5,6 +5,8 @@ import type { HostProfile } from '../../host-catalog/host-profile'
 import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { connect } from '../rpc/direct-rpc-connect'
 import { MobileEndpointSupervisor } from './mobile-endpoint-supervisor'
+import { connectMobileP2PRpcSession } from '../p2p/mobile-p2p-rpc-session'
+import { MobileP2PEndpointSupervisor } from '../p2p/mobile-p2p-endpoint-supervisor'
 import { connectMobileRelayRpcSession } from '../relay/mobile-relay-rpc-session'
 import { resolveMobileRelayEndpoint } from '../relay/mobile-relay-resume-director'
 import {
@@ -80,7 +82,39 @@ export function startMobileEndpointLifecycle(
     await supervisor.start()
   }
 
-  if (initialHost.relay) {
+  if (initialHost.p2p) {
+    owner = new MobileP2PEndpointSupervisor(logical, initialHost, initialHost.p2p, {
+      openDirect: () => openHostDirect(initialHost, directEndpoints.directEndpoint(), onLog),
+      get directPath() {
+        return directPathForEndpoint(directEndpoints.directEndpoint())
+      },
+      get directProbeTimeoutMs() {
+        return directProbeTimeoutMsForEndpoint(directEndpoints.directEndpoint())
+      },
+      get directUnavailable() {
+        return skipsDirectEndpoint({
+          ...initialHost,
+          endpoint: directEndpoints.directEndpoint()
+        })
+      },
+      openP2P: (p2p) =>
+        connectMobileP2PRpcSession({
+          p2p,
+          deviceToken: initialHost.deviceToken,
+          desktopPublicKeyB64: initialHost.publicKeyB64,
+          onLog,
+          hostId: initialHost.id
+        }),
+      lastGoodPathWasDirectHere,
+      recordGoodPath: recordHostGoodPath,
+      readLocalNetwork: readLocalNetworkFingerprint,
+      now: Date.now,
+      setTimer: defaultScheduleTimer,
+      clearTimer: defaultCancelTimer,
+      onLog
+    })
+    void owner.start()
+  } else if (initialHost.relay) {
     owner = createSupervisor(logical, initialHost, directEndpoints, initialHost.relay, onLog)
     void owner.start()
   } else {

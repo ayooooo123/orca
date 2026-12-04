@@ -7,8 +7,10 @@ import type { ConnectionState } from './connection-state'
 // Older desktops could advertise an idle adapter's 169.254/fe80 address. It can never answer, so a
 // relay-paired host skips it instead of redialing it on every reconnect; relay-less hosts keep
 // dialing because the direct session is their only route to relay credentials.
-export function skipsDirectEndpoint(host: Pick<HostProfile, 'endpoint' | 'relay'>): boolean {
-  return host.relay !== undefined && isLinkLocalEndpoint(host.endpoint)
+export function skipsDirectEndpoint(
+  host: Pick<HostProfile, 'endpoint' | 'relay' | 'p2p'>
+): boolean {
+  return (host.relay !== undefined || host.p2p !== undefined) && isLinkLocalEndpoint(host.endpoint)
 }
 
 /**

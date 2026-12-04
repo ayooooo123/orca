@@ -1638,9 +1638,7 @@
       "signInFailed": "Impossible de vous connecter à la console",
       "signInFailedDetail": "Votre navigateur l’a ouverte malgré tout. Connectez-vous-y pour continuer."
     },
-    "mobile": {
-      "teamDisabledRelay": "Orca Relay est désactivé par votre équipe. Utilisez le LAN."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Computer Use est désactivé par votre équipe."
     },
@@ -13259,20 +13257,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Prêt",
-          "connecting": "Connexion",
-          "available": "Disponibles",
-          "reconnecting": "Reconnexion",
           "unavailable": "Indisponible",
           "pathGroup": "Comment le téléphone joint cet ordinateur",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "Le téléphone peut être en données mobiles ou sur n'importe quel Wi‑Fi. Connexion requise uniquement pour Relay.",
-          "relayUnavailable": "Orca Relay n'est pas disponible dans ce build. Utilisez le LAN.",
           "signIn": "Se connecter pour Relay",
           "signInAgain": "Se reconnecter",
           "localTitle": "LAN",
           "localDescription": "Le téléphone doit être sur ce Wi‑Fi ou connecté via Tailscale. Aucun compte requis.",
           "retrying": "Nouvelle tentative",
-          "relayCell": "Cellule relais",
           "relaySignInDetail": "Connecte ce bureau à Orca et fait passer le téléphone par les serveurs d'Orca. Le LAN ne nécessite pas de compte."
         },
         "MobilePairingSetupSection": {

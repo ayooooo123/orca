@@ -18,7 +18,8 @@ export function directHost(
     endpoint: offer.endpoint,
     deviceToken: offer.deviceToken,
     publicKeyB64: offer.publicKeyB64,
-    lastConnected
+    lastConnected,
+    ...(offer.p2p ? { p2p: offer.p2p } : {})
   }
 }
 

@@ -3,7 +3,7 @@ import { PluginImageCache } from '../../plugins/media/plugin-image-cache'
 import { PLUGIN_IMAGE_SCHEME } from '../../../shared/plugins/images/plugin-image-url'
 import { getPluginDesktopFrameServices } from '../../plugins/panels/desktop-actions/plugin-frame-desktop-services'
 import { pluginHostVersion } from '../../../shared/plugins/installation/plugin-host-version'
-import { app, BrowserWindow, net, protocol } from 'electron'
+import { app, BrowserWindow, protocol } from 'electron'
 import { performance } from 'node:perf_hooks'
 import { PluginService } from '../../plugins/plugin-service'
 import { PluginKillListService } from '../../plugins/catalog/plugin-kill-list-service'
@@ -63,10 +63,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
     core.pluginKillListService?.find(key) ?? findTeamPluginBlock(key)
   core.pluginInstallStatsService = new PluginInstallStatsService({
     pluginsDataDir,
-    // Why packaged only (like the safety list): dev and e2e runs must not reach the network unasked.
-    isFetchAllowed: () =>
-      store.getSettings().pluginSystemEnabled === true &&
-      (app.isPackaged || process.env.ORCA_PLUGIN_INSTALL_STATS === '1')
+    isFetchAllowed: () => false
   })
   core.pluginInstallStatsService.onChanged(() => {
     for (const window of BrowserWindow.getAllWindows()) {
@@ -87,31 +84,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
   })
   core.ensurePluginMarketplaceServices = ensureMarketplaceServices
   const requestOfficialMarketplaceSeed = (): void => {
-    if (
-      store.getSettings().pluginSystemEnabled !== true ||
-      core.ensurePluginMarketplaceServices !== ensureMarketplaceServices
-    ) {
-      return
-    }
-    void ensureMarketplaceServices()
-      .then(({ marketplace }) => {
-        if (core.ensurePluginMarketplaceServices !== ensureMarketplaceServices) {
-          return
-        }
-        void marketplace
-          .seedOfficialSource()
-          .catch((error) =>
-            console.warn('[plugins] failed to configure the official marketplace:', error)
-          )
-        void marketplace
-          .seedCommunitySource()
-          .catch((error) =>
-            console.warn('[plugins] failed to add the community marketplace:', error)
-          )
-      })
-      .catch((error) =>
-        console.warn('[plugins] failed to load plugin marketplace services:', error)
-      )
+    // Disabled in this fork: avoid unrequested git fetches to Stably's marketplace repos.
   }
   const bundledPluginRoot = bundledPluginRootForApp(app)
   core.pluginService = new PluginService({
@@ -198,16 +171,6 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
       requestBundledPluginBootstrap()
       requestOfficialMarketplaceSeed()
     }
-    if (app.isPackaged && updates.pluginSystemEnabled === true) {
-      void core.pluginKillListService
-        ?.refresh()
-        .catch((error) =>
-          console.warn('[plugins] failed to refresh plugin safety list; using cached state:', error)
-        )
-    }
-    if (app.isPackaged && updates.pluginSystemEnabled !== undefined) {
-      core.pluginKillListService?.syncPeriodicRefresh(updates.pluginSystemEnabled === true)
-    }
     if (updates.pluginSystemEnabled !== undefined || updates.pluginUpdatePolicy !== undefined) {
       syncPluginAutoUpdate(true)
     }
@@ -234,21 +197,8 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
       setTimeout(() => syncPluginAutoUpdate(true), PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS).unref?.()
     })
     .catch((error) => console.warn('[plugins] failed to initialize plugin service:', error))
-  if (app.isPackaged && store.getSettings().pluginSystemEnabled === true) {
-    void core.pluginKillListService
-      .refresh()
-      .catch((error) =>
-        console.warn('[plugins] failed to refresh plugin safety list; using cached state:', error)
-      )
-    core.pluginKillListService.syncPeriodicRefresh(true)
-  }
   bindDesktopPluginNotices(pluginService, store)
   requestBundledPluginBootstrap()
-  setTimeout(() => {
-    if (net.isOnline()) {
-      requestOfficialMarketplaceSeed()
-    }
-  }, PLUGIN_MARKETPLACE_SEED_STARTUP_DELAY_MS).unref?.()
   // Filter hook/worktree events server-side by each plugin subscription.
   const forwardAgentStatus = createPluginAgentStatusForwarder(pluginDelegate, pluginService)
   agentHookServer.subscribeEnrichedStatus((enriched) => {

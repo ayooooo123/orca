@@ -206,6 +206,8 @@ async function resolveLatestStableTag(
   return { tag, version: releaseTagVersion(tag) }
 }
 
+const ORCAD_REMOTE_UPDATES_ENABLED = false
+
 export async function resolveOrcadReleaseTarget(options: {
   arch: LinuxServerArch
   targetTag?: string
@@ -215,6 +217,9 @@ export async function resolveOrcadReleaseTarget(options: {
 }): Promise<OrcadReleaseResolution> {
   options.signal?.throwIfAborted()
   const { baseUrl, fixtureOrigin } = resolveOrcadReleaseBaseUrl(options.baseUrlOverride)
+  if (!ORCAD_REMOTE_UPDATES_ENABLED && !fixtureOrigin && !options.fetcher) {
+    return { available: false, reason: 'not-published' }
+  }
   let tag: string
   let version: string
   if (options.targetTag) {

@@ -1918,9 +1918,7 @@
       "signInFailed": "Не удалось войти в консоль",
       "signInFailedDetail": "Браузер всё равно открыл её. Войдите там, чтобы продолжить."
     },
-    "mobile": {
-      "teamDisabledRelay": "Orca Relay отключён вашей командой. Используйте LAN."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Управление компьютером отключено вашей командой."
     },
@@ -13856,20 +13854,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Готово",
-          "connecting": "Подключение",
-          "available": "Доступно",
-          "reconnecting": "Повторное подключение",
           "unavailable": "Недоступно",
           "pathGroup": "Как телефон подключается к этому компьютеру",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "Телефон может использовать мобильную сеть или любой Wi‑Fi. Вход нужен только для Relay.",
-          "relayUnavailable": "Orca Relay недоступен в этой сборке. Используйте локальную сеть.",
           "signIn": "Войти для Relay",
           "signInAgain": "Войти снова",
           "localTitle": "Локальная сеть",
           "localDescription": "Телефон должен быть в этой Wi‑Fi-сети или подключён через Tailscale. Учётная запись не нужна.",
           "retrying": "Повторная попытка",
-          "relayCell": "Узел Relay",
           "relaySignInDetail": "Выполняет вход этого компьютера в Orca и направляет телефон через серверы Orca. Для локальной сети учётная запись не нужна."
         },
         "MobilePairingSetupSection": {

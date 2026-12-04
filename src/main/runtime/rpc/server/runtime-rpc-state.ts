@@ -11,6 +11,8 @@ import type { WebSocket } from 'ws'
 import type { DeviceRegistry } from './pairing/device-registry'
 import { RuntimeClientConnectionLog } from './runtime-rpc-client-connection-log'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
+import type { P2PKeypair } from './pairing/p2p-keypair'
+import type { HyperDHTTransport } from '../transports/p2p/hyperdht-transport'
 import type { RuntimeHostDescriptor } from '../../../../shared/remote-runtime/host-status/runtime-host-descriptor'
 import type { UnpairedDeviceAuthThrottle } from '../mobile/unpaired-device-auth-throttle'
 import type { AuthenticatedMobileSocket, MobileSocketWiring } from '../mobile/mobile-socket-wiring'
@@ -64,6 +66,8 @@ export class RuntimeRpcState {
   protected readonly pid: number
   protected readonly platform: NodeJS.Platform
   protected readonly enableWebSocket: boolean
+  protected readonly enableP2P: boolean
+  protected readonly p2pBootstrap: readonly string[] | undefined
   protected readonly wsPort: number
   protected readonly preferPinnedWsPort: boolean
   protected readonly requirePinnedWsPort: boolean
@@ -92,6 +96,10 @@ export class RuntimeRpcState {
   protected readonly pushUnregisterOutbox: PushUnregisterOutbox
   protected deviceRegistry: DeviceRegistry | null = null
   protected e2eeKeypair: E2EEKeypair | null = null
+  protected p2pKeypair: P2PKeypair | null = null
+  protected p2pTransport: HyperDHTTransport | null = null
+  protected p2pStartPromise: Promise<HyperDHTTransport | null> | null = null
+  protected detachP2PWiring: (() => void) | null = null
   protected hostDescriptor: RuntimeHostDescriptor | null = null
   protected pairingInitializationFailure: PairingOfferUnavailable | null = null
   protected activeTransports: RpcTransport[] = []
@@ -148,6 +156,8 @@ export class RuntimeRpcState {
     pid = process.pid,
     platform = process.platform,
     enableWebSocket = false,
+    enableP2P,
+    p2pBootstrap,
     wsPort = DEFAULT_WS_PORT,
     preferPinnedWsPort = false,
     requirePinnedWsPort = false,
@@ -177,6 +187,8 @@ export class RuntimeRpcState {
     this.pid = pid
     this.platform = platform
     this.enableWebSocket = enableWebSocket
+    this.enableP2P = enableP2P ?? enableWebSocket
+    this.p2pBootstrap = p2pBootstrap
     this.candidateFenced = fenceUntilCommitted
     this.wsPort = wsPort
     this.preferPinnedWsPort = preferPinnedWsPort
@@ -216,6 +228,7 @@ export class RuntimeRpcState {
     if (
       pairingReach !== 'this-computer' &&
       (transport.transport === 'relay' ||
+        transport.transport === 'p2p' ||
         transport.offComputer ||
         (pairingReach === 'network' && observer.includeForwardedPairings))
     ) {

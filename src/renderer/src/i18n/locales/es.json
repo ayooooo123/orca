@@ -1260,9 +1260,7 @@
       "signInFailed": "No se pudo iniciar tu sesión en la consola",
       "signInFailedDetail": "Tu navegador la abrió de todos modos. Inicia sesión allí para continuar."
     },
-    "mobile": {
-      "teamDisabledRelay": "Tu equipo desactivó Orca Relay. Usa LAN."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Tu equipo desactivó Computer Use."
     },
@@ -12909,20 +12907,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Listo",
-          "connecting": "Conectando",
-          "available": "Disponible",
-          "reconnecting": "Reconectando",
           "unavailable": "No disponible",
           "signIn": "Iniciar sesión para Relay",
           "localDescription": "El teléfono debe estar en esta Wi‑Fi o conectado por Tailscale. No se necesita cuenta.",
           "pathGroup": "Cómo llega el teléfono a este ordenador",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "El teléfono puede estar en datos móviles o cualquier Wi‑Fi. El inicio de sesión solo es necesario para Relay.",
-          "relayUnavailable": "Orca Relay no está disponible en esta compilación. Usa LAN.",
           "signInAgain": "Iniciar sesión nuevamente",
           "localTitle": "LAN",
           "retrying": "Reintentando",
-          "relayCell": "celda de relevo",
           "relaySignInDetail": "Inicia la sesión de este escritorio en Orca y enruta el teléfono a través de los servidores de Orca. LAN no necesita una cuenta."
         },
         "MobilePairingSetupSection": {

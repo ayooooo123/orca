@@ -2,6 +2,7 @@ import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { RpcAnyMethodDeclaration } from '../core'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { E2EEKeypair } from './pairing/e2ee-keypair'
+import type { P2PKeypair } from './pairing/p2p-keypair'
 import type { MobileSocketTransportMetadata } from '../mobile/mobile-socket-wiring'
 import type { ServeNetworkSourceOptions } from './serve-network-source-policy'
 import type { PairingRelay } from '../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
@@ -36,6 +37,8 @@ export type OrcaRuntimeRpcServerOptions = {
   pid?: number
   platform?: NodeJS.Platform
   enableWebSocket?: boolean
+  enableP2P?: boolean
+  p2pBootstrap?: readonly string[]
   wsPort?: number
   // Explicit serve pins precede persisted fallback ports (#8535).
   preferPinnedWsPort?: boolean
@@ -88,7 +91,12 @@ export type MobilePairingOfferAvailable = {
 export type MobilePairingOffer = PairingOfferUnavailable | MobilePairingOfferAvailable
 
 export type PairingIdentityInitialization =
-  | { ok: true; deviceRegistry: DeviceRegistry; e2eeKeypair: E2EEKeypair }
+  | {
+      ok: true
+      deviceRegistry: DeviceRegistry
+      e2eeKeypair: E2EEKeypair
+      p2pKeypair: P2PKeypair | null
+    }
   | { ok: false; failure: PairingOfferUnavailable }
 
 export function pairingUnavailable(

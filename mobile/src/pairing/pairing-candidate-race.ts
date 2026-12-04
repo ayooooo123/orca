@@ -28,7 +28,7 @@ function isRefusedReply(reply: RpcResponse): boolean {
   return !reply.ok && reply.error.code === 'unauthorized'
 }
 
-export type PairingCandidatePath = 'direct' | 'relay'
+export type PairingCandidatePath = 'direct' | 'relay' | 'p2p'
 
 export type PairingCandidate = {
   path: PairingCandidatePath
@@ -90,9 +90,7 @@ export function racePairingCandidates(
       if (!settled && failures === candidates.length && successes.length === 0) {
         settled = true
         reject(
-          codeRejected
-            ? new PairingCodeRejectedError()
-            : new Error('direct and relay pairing paths both failed')
+          codeRejected ? new PairingCodeRejectedError() : new Error('all pairing paths failed')
         )
       }
     }

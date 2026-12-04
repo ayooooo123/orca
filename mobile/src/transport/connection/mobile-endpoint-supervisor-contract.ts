@@ -11,7 +11,7 @@ import type { ConnectionLogSink } from '../../diagnostics/connection/connection-
 
 export type MobileEndpointSupervisorDependencies = {
   openDirect: () => RpcClient
-  directPath: Exclude<MobileConnectionPath, 'relay'>
+  directPath: Exclude<MobileConnectionPath, 'relay' | 'p2p'>
   directProbeTimeoutMs: number
   /** The stored direct endpoint can never answer (link-local), so never probe a return to it. */
   directUnavailable?: boolean

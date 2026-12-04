@@ -58,6 +58,13 @@ export const PAIRING_RELAY_OFFER_FIELDS = {
   e2eeFraming: lazyZodSchema(() => z.literal(2))
 }
 
+export const PAIRING_P2P_OFFER_FIELDS = {
+  v: lazyZodSchema(() => z.literal(1)),
+  peerPublicKeyB64: lazyZodSchema(() =>
+    z.string().refine(isCanonicalBase64Key, 'Expected canonical 32-byte P2P public key')
+  )
+}
+
 export function createPairingOfferSchema(now: () => number = () => Date.now()) {
   const relaySchema = z.object({
     ...PAIRING_RELAY_OFFER_FIELDS,
@@ -73,6 +80,8 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
       }, 'Expected a future invite expiry no more than 10 minutes away')
   })
 
+  const p2pSchema = z.object(PAIRING_P2P_OFFER_FIELDS)
+
   return z
     .object({
       v: z.literal(PAIRING_OFFER_VERSION),
@@ -83,6 +92,7 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
       pairedDeviceId: z.string().min(1).max(128).optional(),
       scope: PairingScopeSchema.optional(),
       relay: relaySchema.optional(),
+      p2p: p2pSchema.optional(),
       // Why catch: a descriptor this build cannot read is dropped, never a reason to refuse pairing.
       hostDescriptor: RuntimeHostDescriptorSchema.optional().catch(undefined)
     })
@@ -103,9 +113,24 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
           message: 'Relay offers require a canonical 32-byte public key'
         })
       }
+      if (offer.p2p && offer.scope === 'runtime') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['p2p'],
+          message: 'P2P is invalid for runtime scope'
+        })
+      }
+      if (offer.p2p && !isCanonicalBase64Key(offer.publicKeyB64)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['publicKeyB64'],
+          message: 'P2P offers require a canonical 32-byte public key'
+        })
+      }
     })
 }
 
 export const PairingOfferSchema = lazyZodSchema(() => createPairingOfferSchema())
 export type PairingOffer = z.infer<typeof PairingOfferSchema>
 export type PairingRelay = NonNullable<PairingOffer['relay']>
+export type PairingP2P = NonNullable<PairingOffer['p2p']>

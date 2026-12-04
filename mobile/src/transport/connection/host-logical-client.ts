@@ -38,7 +38,10 @@ export function openHostLogicalClient(
     return logical
   }
 
-  setHostReachesOffLan(host.id, host.relay !== undefined || isTailscaleEndpoint(host.endpoint))
+  setHostReachesOffLan(
+    host.id,
+    host.relay !== undefined || host.p2p !== undefined || isTailscaleEndpoint(host.endpoint)
+  )
   const endpointLifecycle = startMobileEndpointLifecycle(logical, host, onLog)
   endpointLifecycle.setForeground(AppState.currentState === 'active')
   const appStateSubscription = AppState.addEventListener('change', (state) => {

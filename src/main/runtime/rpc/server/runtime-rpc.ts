@@ -76,6 +76,10 @@ export class OrcaRuntimeRpcServer extends RuntimeRpcMobilePairing {
     this.detachRelayHostsChanges?.()
     this.detachRelayHostsChanges = null
     this.detachWebSocketWiring = null
+    this.detachP2PWiring?.()
+    this.detachP2PWiring = null
+    this.p2pTransport = null
+    this.p2pStartPromise = null
     const stopResults = await Promise.allSettled(
       transports.map(async (transport) => transport.stop())
     )

@@ -2,6 +2,7 @@ import type { WebSocket } from 'ws'
 import type { TerminalStreamFrame } from '../../../../shared/terminal/stream/terminal-stream-protocol'
 import { DeviceRegistry } from './pairing/device-registry'
 import { loadOrCreateE2EEKeypair, type E2EEKeypair } from './pairing/e2ee-keypair'
+import { loadOrCreateP2PKeypair, type P2PKeypair } from './pairing/p2p-keypair'
 import { ensureHostInstanceIdentity, type HostIdentityOutcome } from '../../host-instance-identity'
 import { RuntimeRpcState } from './runtime-rpc-state'
 import {
@@ -125,7 +126,15 @@ export class RuntimeRpcBinaryRouting extends RuntimeRpcState {
         failure: pairingUnavailable('e2ee_key_unavailable', E2EE_KEY_UNAVAILABLE_GUIDANCE)
       }
     }
-    return { ok: true, deviceRegistry, e2eeKeypair }
+    let p2pKeypair: P2PKeypair | null = null
+    if (this.enableP2P) {
+      try {
+        p2pKeypair = loadOrCreateP2PKeypair(this.userDataPath)
+      } catch (error) {
+        console.warn('[runtime] Failed to initialize P2P identity; continuing without P2P:', error)
+      }
+    }
+    return { ok: true, deviceRegistry, e2eeKeypair, p2pKeypair }
   }
 }
 

@@ -2200,9 +2200,7 @@
       "signInFailed": "Couldn’t sign you in to the console",
       "signInFailedDetail": "Your browser opened it anyway. Sign in there to continue."
     },
-    "mobile": {
-      "teamDisabledRelay": "Orca Relay is turned off by your team. Use LAN."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Computer Use is turned off by your team."
     },
@@ -13857,20 +13855,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Ready",
-          "connecting": "Connecting",
-          "available": "Available",
-          "reconnecting": "Reconnecting",
           "unavailable": "Unavailable",
           "pathGroup": "How the phone reaches this computer",
-          "anywhereTitle": "Orca Relay",
-          "anywhereDescription": "Phone can be on cellular or any Wi‑Fi. Sign-in required for Relay only.",
-          "relayUnavailable": "Orca Relay isn’t available in this build. Use LAN.",
+          "anywhereTitle": "Holepunch P2P",
+          "anywhereDescription": "Phone can be on cellular or any Wi‑Fi over direct peer-to-peer Holepunch. No account or cloud relay needed.",
           "signIn": "Sign in for Relay",
           "signInAgain": "Sign in again",
           "localTitle": "LAN",
           "localDescription": "Phone must be on this Wi‑Fi or connected through Tailscale. No account needed.",
           "retrying": "Retrying",
-          "relayCell": "Relay cell",
           "relaySignInDetail": "Signs this desktop in to Orca and routes the phone through Orca’s servers. LAN does not need an account."
         },
         "MobilePairingSetupSection": {

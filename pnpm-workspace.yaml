@@ -71,6 +71,9 @@ addMissingPeerTypes: true
 # Published declarations import undeclared deps; hoisting hid missing types/jest-dom augmentation,
 # but the global virtual store requires explicit package dependencies.
 packageExtensions:
+  bogon:
+    dependencies:
+      b4a: ^1.6.6
   '@testing-library/jest-dom':
     dependencies:
       '@types/aria-query': ^5.0.1

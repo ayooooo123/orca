@@ -35,7 +35,7 @@ export class DirectReturnProbe {
       setTimer: ScheduleTimer
       clearTimer: typeof clearTimeout
       openDirect: () => RpcClient
-      directPath: Exclude<MobileConnectionPath, 'relay'>
+      directPath: Exclude<MobileConnectionPath, 'relay' | 'p2p'>
       directProbeTimeoutMs: number
     },
     private readonly hooks: {

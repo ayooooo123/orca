@@ -22,7 +22,7 @@ declare const rpcSessionIdentityBrand: unique symbol
 export type RpcSessionIdentity = object & { readonly [rpcSessionIdentityBrand]?: never }
 
 type WatchdogOptions = {
-  transport: 'direct' | 'relay'
+  transport: 'direct' | 'relay' | 'p2p'
   sendProbe: (identity: RpcSessionIdentity, id: string) => boolean
   terminate: (identity: RpcSessionIdentity) => void
   onTimeout?: (evidence: LivenessTimeoutEvidence) => void
@@ -38,7 +38,7 @@ type WatchdogOptions = {
 }
 
 export type LivenessTimeoutEvidence = {
-  transport: 'direct' | 'relay'
+  transport: 'direct' | 'relay' | 'p2p'
   reason: 'probe-send-failed' | 'probe-timeout'
   missedProbes: number
   missedProbeLimit: number

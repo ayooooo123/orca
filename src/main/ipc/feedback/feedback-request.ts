@@ -1,14 +1,11 @@
-import { net } from 'electron'
-import { appendFeedbackImagesToFormData } from './feedback-image-attachments'
 import type {
   FeedbackImageAttachment,
   FeedbackRequestFailure
 } from '../../../shared/feedback/feedback-submit-contract'
 
-// Main-process HTTP avoids CORS preflights rejected by feedback when packaged renderers use file origins.
+// Main-process feedback submission is disabled in this fork.
 export const FEEDBACK_API_URL = 'https://orca.dev/v1/feedback'
 const FEEDBACK_REQUEST_TIMEOUT_MS = 10_000
-const DIAGNOSTIC_BUNDLE_CONTENT_TYPE = 'application/x-ndjson'
 
 export type FeedbackSubmissionType = 'feedback' | 'crash'
 
@@ -33,86 +30,12 @@ export type FeedbackSubmitBody = {
 }
 
 export async function postFeedback(
-  url: string,
-  body: FeedbackSubmitBody,
-  timeoutMs = FEEDBACK_REQUEST_TIMEOUT_MS,
-  readResponse?: (response: Response) => Promise<void>
+  _url: string,
+  _body: FeedbackSubmitBody,
+  _timeoutMs = FEEDBACK_REQUEST_TIMEOUT_MS,
+  _readResponse?: (response: Response) => Promise<void>
 ): Promise<Response> {
-  const controller = new AbortController()
-  // Bound IPC even when the endpoint stays silent.
-  const timeout = setTimeout(() => controller.abort(), timeoutMs)
-  try {
-    const init: RequestInit = {
-      method: 'POST',
-      ...feedbackRequestBodyInit(body),
-      signal: controller.signal
-    }
-    const response = await net.fetch(url, init)
-    if (readResponse) {
-      await readResponse(response)
-    }
-    // Tolerant legacy parsing must not turn an aborted body into confirmed delivery.
-    if (controller.signal.aborted) {
-      throw new Error(`request timed out after ${timeoutMs / 1000} seconds`)
-    }
-    return response
-  } catch (error) {
-    // Normalize differing Electron/Node AbortError shapes for stable deadline logs.
-    if (controller.signal.aborted) {
-      throw new Error(`request timed out after ${timeoutMs / 1000} seconds`)
-    }
-    throw error
-  } finally {
-    clearTimeout(timeout)
-    controller.abort()
-  }
-}
-
-function feedbackRequestBodyInit(body: FeedbackSubmitBody): Pick<RequestInit, 'body' | 'headers'> {
-  if (!body.diagnosticBundle && !body.images?.length) {
-    return {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    }
-  }
-
-  const formData = new FormData()
-  appendFeedbackFormField(formData, 'feedback', body.feedback)
-  appendFeedbackFormField(formData, 'submissionType', body.submissionType)
-  appendFeedbackFormField(formData, 'githubLogin', body.githubLogin)
-  appendFeedbackFormField(formData, 'githubEmail', body.githubEmail)
-  appendFeedbackFormField(formData, 'appVersion', body.appVersion)
-  appendFeedbackFormField(formData, 'platform', body.platform)
-  appendFeedbackFormField(formData, 'osRelease', body.osRelease)
-  appendFeedbackFormField(formData, 'arch', body.arch)
-  if (body.diagnosticBundle) {
-    appendFeedbackFormField(
-      formData,
-      'diagnosticBundleSubmissionId',
-      body.diagnosticBundle.bundleSubmissionId
-    )
-    appendFeedbackFormField(formData, 'diagnosticBundleBytes', String(body.diagnosticBundle.bytes))
-    appendFeedbackFormField(
-      formData,
-      'diagnosticBundleSpanCount',
-      String(body.diagnosticBundle.spanCount)
-    )
-    formData.append(
-      'diagnosticBundleFile',
-      new Blob([body.diagnosticBundle.content], { type: DIAGNOSTIC_BUNDLE_CONTENT_TYPE }),
-      `orca-diagnostics-${body.diagnosticBundle.bundleSubmissionId}.ndjson`
-    )
-  }
-  appendFeedbackImagesToFormData(formData, body.images ?? [])
-
-  // Multipart avoids JSON escaping that can push near-cap NDJSON bundles over the backend limit.
-  return { body: formData }
-}
-
-function appendFeedbackFormField(formData: FormData, key: string, value: string | null): void {
-  if (value !== null) {
-    formData.append(key, value)
-  }
+  throw new Error('Feedback submission is disabled in this build.')
 }
 
 export function messageFromError(error: unknown): string {

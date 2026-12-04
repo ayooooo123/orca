@@ -1243,7 +1243,9 @@
       "directTailscale": "Direct · Tailscale",
       "directLan": "Direct · LAN",
       "directViaTailscale": "Direct via Tailscale",
-      "directViaLan": "Direct via LAN"
+      "directViaLan": "Direct via LAN",
+      "directP2p": "Direct · P2P",
+      "directViaP2p": "Direct via P2P"
     },
     "pairConfirmState": {
       "missingCode": "Missing pairing code",

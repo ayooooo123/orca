@@ -29,6 +29,7 @@ export const MAX_MOBILE_E2EE_V2_TEXT_FRAME_BASE64_CHARACTERS =
 export type DesktopMobileE2EEV2Context = {
   transport: MobileE2EETransport
   relayHostId?: string
+  p2pPeerKeyB64?: string
 }
 
 export class DesktopMobileE2EEV2Session {
@@ -160,13 +161,17 @@ function hasExpectedContext(
   if (typeof hello !== 'object' || hello === null || !('context' in hello)) {
     return false
   }
-  const context = (hello as { context?: unknown }).context
+  const { context } = hello
   if (typeof context !== 'object' || context === null) {
     return false
   }
-  const candidate = context as { transport?: unknown; relayHostId?: unknown }
+  const transport = 'transport' in context ? context.transport : undefined
+  const relayHostId = 'relayHostId' in context ? context.relayHostId : undefined
+  const p2pPeerKeyB64 = 'p2pPeerKeyB64' in context ? context.p2pPeerKeyB64 : undefined
   return (
-    candidate.transport === expected.transport && candidate.relayHostId === expected.relayHostId
+    transport === expected.transport &&
+    relayHostId === expected.relayHostId &&
+    p2pPeerKeyB64 === expected.p2pPeerKeyB64
   )
 }
 

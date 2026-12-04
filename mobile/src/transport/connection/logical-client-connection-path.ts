@@ -22,7 +22,8 @@ export class LogicalClientConnectionPath {
   }
 
   reconnectAttempt(activeAttempt: number): number {
-    return this.pending() === 'relay'
+    const pending = this.pending()
+    return pending === 'relay' || pending === 'p2p'
       ? Math.max(activeAttempt, this.recoveryAttempt)
       : activeAttempt
   }

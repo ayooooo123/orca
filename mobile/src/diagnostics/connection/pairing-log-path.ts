@@ -3,7 +3,8 @@ import type { ConnectionLogSink } from './connection-log-types'
 
 const PATH_PREFIX: Record<PairingCandidatePath, string> = {
   direct: 'Direct: ',
-  relay: 'Relay: '
+  relay: 'Relay: ',
+  p2p: 'P2P: '
 }
 
 // Attribute at the candidate seam so direct LAN diagnostics cannot look like relay retries when call sites omit path labels.

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getIpAddressAsync, getNetworkStateAsync, NetworkStateType } from 'expo-network'
 
-export type HostGoodPath = 'direct' | 'relay'
+export type HostGoodPath = 'direct' | 'relay' | 'p2p'
 
 type HostPathRecord = { path: HostGoodPath; fingerprint: string }
 
@@ -90,7 +90,8 @@ function parseRecord(stored: string | null): HostPathRecord | null {
     return null
   }
   const { path, fingerprint } = value
-  return (path === 'direct' || path === 'relay') && typeof fingerprint === 'string'
+  return (path === 'direct' || path === 'relay' || path === 'p2p') &&
+    typeof fingerprint === 'string'
     ? { path, fingerprint }
     : null
 }

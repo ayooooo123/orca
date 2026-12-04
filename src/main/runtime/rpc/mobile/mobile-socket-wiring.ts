@@ -1,4 +1,3 @@
-import type { RuntimeClientCapabilities } from '../callers/runtime-client-capabilities'
 import { randomBytes } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import type { DeviceEntry } from '../server/pairing/device-entry'
@@ -12,45 +11,18 @@ import { createMobileE2EEOutboundMemoryBudget } from './e2ee/mobile-e2ee-outboun
 import type { RuntimeCapability } from '../../../../shared/remote-runtime/protocol/protocol-version'
 import { countIdleBlockingConnections } from './mobile-socket-idle-passive'
 import type { RpcBinarySender } from '../transports/rpc-binary-sender'
-import type { DirectSocketSource } from '../transports/websocket/ws-transport'
+import type {
+  AuthenticatedMobileSocket,
+  MobileSocketPayload,
+  MobileSocketTransport,
+  MobileSocketTransportMetadata
+} from './mobile-socket-wiring-types'
 
-type MobileSocketPayload = string | Uint8Array<ArrayBufferLike>
-
-export type MobileSocketTransportMetadata =
-  | DirectSocketSource
-  | {
-      transport: 'relay'
-      relayHostId: string
-      relayDeviceId: string
-      basisConnId: string
-      credentialKind: 'invite' | 'resume'
-    }
-
-export type MobileSocketTransport = {
-  onMessage(
-    handler: (
-      message: MobileSocketPayload,
-      reply: (response: string) => void,
-      ws: WebSocket
-    ) => void
-  ): void
-  onConnectionClose(
-    handler: (clientId: string | null, ws: WebSocket, hasOtherConnections: boolean) => void
-  ): void
-  setClientId(ws: WebSocket, clientId: string): void
-  terminateClientConnections(clientId: string): number
-}
-
-export type AuthenticatedMobileSocket = {
-  ws: WebSocket
-  connectionId: string
-  device: E2EEAuthenticatedDevice
-  // Why: a device-key registration proves possession over this exact connection.
-  transcriptHashB64: string | null
-  clientCapabilities: readonly RuntimeCapability[]
-  capabilitySource?: RuntimeClientCapabilities
-  transport: MobileSocketTransportMetadata
-}
+export type {
+  AuthenticatedMobileSocket,
+  MobileSocketTransport,
+  MobileSocketTransportMetadata
+} from './mobile-socket-wiring-types'
 
 type MobileSocketWiringOptions = {
   deviceRegistry: DeviceRegistry
@@ -220,8 +192,10 @@ export class MobileSocketWiring {
         transportContext:
           metadata.transport === 'relay'
             ? { transport: 'relay', relayHostId: metadata.relayHostId }
-            : { transport: 'direct' },
-        requireV2: metadata.transport === 'relay',
+            : metadata.transport === 'p2p'
+              ? { transport: 'p2p', p2pPeerKeyB64: metadata.localPeerKeyB64 }
+              : { transport: 'direct' },
+        requireV2: metadata.transport === 'relay' || metadata.transport === 'p2p',
         outboundMemoryBudget: this.outboundMemoryBudget,
         resolveAuthenticatedDevice: (token) => {
           const device = this.deviceRegistry.validateToken(token)

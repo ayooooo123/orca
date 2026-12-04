@@ -1624,9 +1624,7 @@
       "signInFailed": "Konsolda oturumunuz açılamadı",
       "signInFailedDetail": "Tarayıcınız konsolu yine de açtı. Devam etmek için orada oturum açın."
     },
-    "mobile": {
-      "teamDisabledRelay": "Orca Relay ekibiniz tarafından kapatıldı. LAN kullanın."
-    },
+    "mobile": {},
     "computerUse": {
       "teamDisabled": "Computer Use ekibiniz tarafından kapatıldı."
     },
@@ -13471,20 +13469,15 @@
         },
         "MobilePairingConnectionOptions": {
           "ready": "Hazır",
-          "connecting": "Bağlanıyor",
-          "available": "Kullanılabilir",
-          "reconnecting": "Yeniden bağlanıyor",
           "unavailable": "Kullanılamıyor",
           "pathGroup": "Telefonun bu bilgisayara ulaşma yolu",
           "anywhereTitle": "Orca Relay",
           "anywhereDescription": "Telefon mobil veri veya herhangi bir Wi-Fi üzerinde olabilir. Yalnızca Relay için oturum açma gerekir.",
-          "relayUnavailable": "Orca Relay bu sürümde kullanılamıyor. LAN kullanın.",
           "signIn": "Relay için oturum aç",
           "signInAgain": "Tekrar oturum aç",
           "localTitle": "LAN",
           "localDescription": "Telefon bu Wi-Fi'de olmalı veya Tailscale üzerinden bağlanmalıdır. Hesap gerekmez.",
           "retrying": "Yeniden deneniyor",
-          "relayCell": "Relay hücresi",
           "relaySignInDetail": "Bu masaüstünde Orca oturumu açar ve telefonu Orca sunucuları üzerinden yönlendirir. LAN için hesap gerekmez."
         },
         "MobilePairingSetupSection": {
