@@ -44,6 +44,8 @@ const NODE_RUNTIME_INCLUDE = [
   'src/main/runtime/rpc/methods/structured-sessions/attachments/structured-agent-session-visual.test.ts',
   // HyperDHT uses udx-native (uv_interface_addresses), which crashes Bun's N-API shim.
   'src/main/runtime/rpc/transports/p2p/hyperdht-transport.test.ts',
+  'src/main/runtime/rpc/transports/p2p/hyperdht-reset-safety.test.ts',
+  'src/main/runtime/rpc/transports/p2p/hyperdht-protomux.test.ts',
   'src/main/runtime/rpc/server/pairing/delegated-phone-server-offers.test.ts',
   'src/main/runtime/rpc/server/pairing/loopback-pinned-pairing-offer.test.ts',
   // Bun on macOS fails its read-only directory case with ENOTEMPTY; Node passes it.

@@ -10,12 +10,16 @@ export type NativeP2PEvent = {
 
 export type NativeHolepunchP2PModule = {
   isAvailable(): boolean
+  warmup(): void
   dial(connId: number, peerPublicKeyB64: string): void
   sendText(connId: number, text: string): void
   sendBinaryBase64(connId: number, base64: string): void
   close(connId: number, code: number, reason: string): void
   destroy(connId: number): void
   networkChanged(): void
+  suspend(): void
+  resume(): void
+  setRelayThrough(relayKeyB64: string | null): void
   addListener(
     eventName: 'onP2pEvent',
     listener: (event: NativeP2PEvent) => void

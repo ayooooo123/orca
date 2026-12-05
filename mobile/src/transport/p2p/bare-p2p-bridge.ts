@@ -62,6 +62,17 @@ export const bareP2PBridge: P2PBridge = {
     }
   },
 
+  warmup: () => {
+    try {
+      if (nativeModule && bareP2PBridge.isAvailable()) {
+        ensureListener()
+        nativeModule.warmup()
+      }
+    } catch {
+      // Best-effort eager BareKit + HyperDHT bootstrap.
+    }
+  },
+
   dial: (peerPublicKeyB64: string, handlers: P2PSocketEventHandlers): P2PBridgeSocket => {
     if (!nativeModule || !bareP2PBridge.isAvailable()) {
       queueMicrotask(() => {
@@ -156,6 +167,26 @@ export const bareP2PBridge: P2PBridge = {
       }
     } catch {
       // Best effort DHT refresh.
+    }
+  },
+
+  suspend: () => {
+    try {
+      if (nativeModule && bareP2PBridge.isAvailable()) {
+        nativeModule.suspend()
+      }
+    } catch {
+      // Best effort DHT suspend.
+    }
+  },
+
+  resume: () => {
+    try {
+      if (nativeModule && bareP2PBridge.isAvailable()) {
+        nativeModule.resume()
+      }
+    } catch {
+      // Best effort DHT resume.
     }
   }
 }

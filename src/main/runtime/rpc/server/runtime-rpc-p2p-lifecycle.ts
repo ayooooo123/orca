@@ -1,3 +1,4 @@
+import { subscribeSystemPowerLifecycle } from '../../../power/system-power-lifecycle'
 import type { MobileSocketWiring } from '../mobile/mobile-socket-wiring'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { P2PKeypair } from './pairing/p2p-keypair'
@@ -17,6 +18,7 @@ export function hasPairedP2PMobileDevice(deviceRegistry: DeviceRegistry): boolea
 export async function startRuntimeP2PTransport(args: {
   keypair: P2PKeypair
   bootstrap?: readonly string[]
+  userDataPath?: string
   isCandidateFenced: () => boolean
   isStopping: () => boolean
   mobileSocketWiring: MobileSocketWiring
@@ -24,21 +26,44 @@ export async function startRuntimeP2PTransport(args: {
   const transport = new HyperDHTTransport({
     keypair: args.keypair,
     bootstrap: args.bootstrap,
+    userDataPath: args.userDataPath,
     sourceGuard: { admit: () => !args.isCandidateFenced() }
   })
-  const detach = args.mobileSocketWiring.attachTransport(transport, (ws) =>
+  const detachWiring = args.mobileSocketWiring.attachTransport(transport, (ws) =>
     transport.metadataFor(ws)
   )
   try {
     await transport.start()
   } catch (error) {
-    detach()
+    detachWiring()
     throw error
   }
   if (args.isStopping()) {
-    detach()
+    detachWiring()
     await transport.stop().catch(() => {})
     return null
   }
-  return { transport, detach }
+  let initialized = false
+  const unsubscribePower = subscribeSystemPowerLifecycle({
+    onSuspend: () => {
+      if (!initialized) {
+        return
+      }
+      void transport.suspend()
+    },
+    onResume: () => {
+      if (!initialized) {
+        return
+      }
+      void transport.resume()
+    }
+  })
+  initialized = true
+  return {
+    transport,
+    detach: () => {
+      unsubscribePower()
+      detachWiring()
+    }
+  }
 }

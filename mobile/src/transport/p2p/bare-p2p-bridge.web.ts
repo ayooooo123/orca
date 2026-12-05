@@ -2,6 +2,7 @@ import type { P2PBridge, P2PBridgeSocket, P2PSocketEventHandlers } from './bare-
 
 export const bareP2PBridge: P2PBridge = {
   isAvailable: () => false,
+  warmup: () => {},
   dial: (_peerPublicKeyB64: string, handlers: P2PSocketEventHandlers): P2PBridgeSocket => {
     queueMicrotask(() => {
       handlers.onError('Holepunch P2P transport is unavailable on web')
@@ -16,5 +17,7 @@ export const bareP2PBridge: P2PBridge = {
       destroy: () => {}
     }
   },
-  notifyNetworkChanged: () => {}
+  notifyNetworkChanged: () => {},
+  suspend: () => {},
+  resume: () => {}
 }

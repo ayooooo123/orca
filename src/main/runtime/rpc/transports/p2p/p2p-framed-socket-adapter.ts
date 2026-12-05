@@ -9,6 +9,8 @@ import {
   encodeP2PTextFrame
 } from '../../../../../shared/remote-runtime/p2p/p2p-stream-framing'
 
+import type { P2PSocketAdapter } from './p2p-socket-adapter-contract'
+
 const CLOSE_GRACE_MS = 1_000
 
 export type P2PFramedSocketCallbacks = {
@@ -22,7 +24,7 @@ export type P2PFramedSocketCallbacks = {
  * Wraps a HyperDHT Noise SecretStream with length-prefixed framing and exposes the narrow
  * WebSocket-compatible surface required by E2EEChannel, outbound backpressure, and binary routing.
  */
-export class P2PFramedSocketAdapter extends EventEmitter {
+export class P2PFramedSocketAdapter extends EventEmitter implements P2PSocketAdapter {
   readonly OPEN = 1
   readyState = 1
   private pendingBufferedBytes = 0
@@ -87,9 +89,18 @@ export class P2PFramedSocketAdapter extends EventEmitter {
       this.finalizeClosed(this.lastCloseCode, this.lastCloseReason)
     })
     stream.on('error', (error: Error) => {
-      this.emit('error', error)
+      // Only forward 'error' when callers listen; EventEmitter throws unhandled 'error' events and crashes Electron main.
+      if (this.listenerCount('error') > 0) {
+        this.emit('error', error)
+      }
       this.finalizeClosed(1006, error.message)
     })
+  }
+
+  pushInitialChunk(chunk: Uint8Array): void {
+    if (!this.closed && chunk.byteLength > 0) {
+      this.decoder.push(chunk)
+    }
   }
 
   get bufferedAmount(): number {

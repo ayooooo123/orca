@@ -9,11 +9,15 @@ public class OrcaHolepunchP2pModule: Module {
       return false
     }
 
+    Function("warmup") {}
     Function("dial") { (_: Int, _: String) in }
     Function("sendText") { (_: Int, _: String) in }
     Function("sendBinaryBase64") { (_: Int, _: String) in }
     Function("close") { (_: Int, _: Int, _: String) in }
     Function("destroy") { (_: Int) in }
     Function("networkChanged") {}
+    Function("suspend") {}
+    Function("resume") {}
+    Function("setRelayThrough") { (_: String?) in }
   }
 }

@@ -35,6 +35,30 @@ export function computeP2PRetryDelayMs(retryAttempt: number): number {
   return Math.min(MAX_RETRY_DELAY_MS, INITIAL_RETRY_DELAY_MS * 2 ** Math.max(0, retryAttempt - 1))
 }
 
+export function p2pConnectedLogEntry(now: number, trigger: string) {
+  return {
+    id: `p2p-connected-${now}`,
+    ts: now,
+    level: 'success' as const,
+    code: 'direct-connected' as const,
+    path: 'p2p' as const,
+    message: 'Connected via Holepunch P2P',
+    detail: trigger
+  }
+}
+
+export function p2pRetryLogEntry(now: number, trigger: string, message: string) {
+  return {
+    id: `p2p-retry-${now}`,
+    ts: now,
+    level: 'warn' as const,
+    code: 'retry-scheduled' as const,
+    path: 'p2p' as const,
+    message: 'Holepunch P2P dial failed; retrying',
+    detail: `${trigger}: ${message}`
+  }
+}
+
 export function createP2PDirectReturnProbe(args: {
   deps: MobileP2PEndpointSupervisorDependencies
   logical: StableLogicalRpcClient

@@ -11,6 +11,8 @@ import {
   computeP2PRetryDelayMs,
   createP2PDirectReturnProbe,
   P2P_MIGRATE_TIMEOUT_MS,
+  p2pConnectedLogEntry,
+  p2pRetryLogEntry,
   type MobileP2PEndpointSupervisorDependencies
 } from './mobile-p2p-endpoint-types'
 import type { MobileP2PRpcSession } from './mobile-p2p-rpc-session'
@@ -69,6 +71,8 @@ export class MobileP2PEndpointSupervisor {
     if (this.stopped) {
       return
     }
+    // Start BareKit + HyperDHT bootstrap immediately while local network/path memory loads.
+    bareP2PBridge.warmup?.()
     this.lastLocalNetwork = await this.deps.readLocalNetwork().catch(() => null)
     if (this.stopped) {
       return
@@ -98,6 +102,7 @@ export class MobileP2PEndpointSupervisor {
     this.foreground = foreground
     if (foreground) {
       this.clearBackgroundTimer()
+      bareP2PBridge.resume?.()
       this.directProbe.schedule()
       const state = this.logical.getState()
       if (state === 'disconnected' || state === 'reconnecting') {
@@ -114,6 +119,7 @@ export class MobileP2PEndpointSupervisor {
         this.backgroundTimer = null
         if (!this.stopped && !this.foreground && this.logical.getActivePath() === 'p2p') {
           this.logical.suspendActiveSession()
+          bareP2PBridge.suspend?.()
         }
       }, BACKGROUND_SUSPEND_GRACE_MS)
     }
@@ -148,6 +154,9 @@ export class MobileP2PEndpointSupervisor {
     }
     this.foreground = true
     this.clearBackgroundTimer()
+    if (reason === 'app-resume') {
+      bareP2PBridge.resume?.()
+    }
     const state = this.logical.getState()
     if (state === 'connected' && this.logical.getActivePath() === 'p2p') {
       this.activeP2PSession?.probeLivenessNow?.()
@@ -255,15 +264,7 @@ export class MobileP2PEndpointSupervisor {
       this.activeP2PSession = session
       this.retryAttempt = 0
       this.logical.setRecoveryPath(null)
-      this.deps.onLog?.({
-        id: `p2p-connected-${this.deps.now()}`,
-        ts: this.deps.now(),
-        level: 'success',
-        code: 'direct-connected',
-        path: 'p2p',
-        message: 'Connected via Holepunch P2P',
-        detail: trigger
-      })
+      this.deps.onLog?.(p2pConnectedLogEntry(this.deps.now(), trigger))
       await this.deps.recordGoodPath(this.host.id, 'p2p')
       this.directProbe.schedule()
     } catch (error) {
@@ -275,15 +276,7 @@ export class MobileP2PEndpointSupervisor {
         this.logical.setRecoveryPath(null)
         return
       }
-      this.deps.onLog?.({
-        id: `p2p-retry-${this.deps.now()}`,
-        ts: this.deps.now(),
-        level: 'warn',
-        code: 'retry-scheduled',
-        path: 'p2p',
-        message: 'Holepunch P2P dial failed; retrying',
-        detail: `${trigger}: ${failure.message}`
-      })
+      this.deps.onLog?.(p2pRetryLogEntry(this.deps.now(), trigger, failure.message))
       this.scheduleRetry()
     } finally {
       this.inFlight = false

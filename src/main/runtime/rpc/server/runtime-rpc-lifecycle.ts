@@ -305,6 +305,7 @@ export class RuntimeRpcLifecycle extends RuntimeRpcWebSocketDispatch {
     const startPromise = startRuntimeP2PTransport({
       keypair: p2pKeypair,
       bootstrap: this.p2pBootstrap,
+      userDataPath: this.userDataPath,
       isCandidateFenced: () => this.candidateFenced,
       isStopping: () => this.stopping,
       mobileSocketWiring: this.ensureMobileSocketWiring(deviceRegistry, e2eeKeypair)

@@ -12,14 +12,13 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import to.holepunch.bare.kit.Ipc
 import to.holepunch.bare.kit.Worklet
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.StandardCharsets
 
 /**
  * Runs a singleton Holepunch Bare worklet (`orca-p2p-worklet.bundle`) that manages HyperDHT
- * client connections multiplexed by connId over a 9-byte binary IPC framing protocol.
+ * Protomux connections multiplexed by connId over a 9-byte binary IPC framing protocol.
  */
 class OrcaHolepunchP2pModule : Module() {
   private val lock = Any()
@@ -35,6 +34,16 @@ class OrcaHolepunchP2pModule : Module() {
 
     Function("isAvailable") {
       hasBundledWorklet()
+    }
+
+    Function("warmup") {
+      val context = appContext.reactContext
+      if (context != null && hasBundledWorklet()) {
+        synchronized(lock) {
+          ensureStartedLocked(context)
+          sendIpcFrameLocked(OP_WARMUP, 0, ByteArray(0))
+        }
+      }
     }
 
     Function("dial") { connId: Int, peerPublicKeyB64: String ->
@@ -71,6 +80,34 @@ class OrcaHolepunchP2pModule : Module() {
           sendIpcFrameLocked(OP_NETWORK_CHANGED, 0, ByteArray(0))
         }
       }
+    }
+
+    Function("suspend") {
+      synchronized(lock) {
+        if (ipc != null) {
+          sendIpcFrameLocked(OP_SUSPEND, 0, ByteArray(0))
+        }
+      }
+    }
+
+    Function("resume") {
+      synchronized(lock) {
+        if (ipc != null) {
+          sendIpcFrameLocked(OP_RESUME, 0, ByteArray(0))
+        }
+      }
+    }
+
+    Function("setRelayThrough") { relayKeyB64: String? ->
+      val bytes = if (relayKeyB64.isNullOrBlank()) {
+        ByteArray(0)
+      } else {
+        Base64.decode(relayKeyB64, Base64.DEFAULT)
+      }
+      if (bytes.isNotEmpty() && bytes.size != 32) {
+        throw IllegalArgumentException("Expected 32-byte blind-relay public key")
+      }
+      sendIpcFrame(OP_SET_RELAY_THROUGH, 0, bytes)
     }
 
     OnDestroy {
@@ -134,35 +171,54 @@ class OrcaHolepunchP2pModule : Module() {
   }
 
   private suspend fun readIpcLoop(channel: Ipc) {
-    val buffer = ByteArrayOutputStream()
+    var acc = ByteArray(16 * 1024)
+    var readPos = 0
+    var writePos = 0
     try {
       channel.data.collect { chunk ->
-        buffer.write(chunk)
-        var bytes = buffer.toByteArray()
-        var offset = 0
-        while (bytes.size - offset >= IPC_HEADER_BYTES) {
-          val view = ByteBuffer.wrap(bytes, offset, IPC_HEADER_BYTES).order(ByteOrder.BIG_ENDIAN)
+        val needed = writePos - readPos + chunk.size
+        if (needed > acc.size) {
+          var nextCap = acc.size * 2
+          while (nextCap < needed) {
+            nextCap *= 2
+          }
+          val grown = ByteArray(nextCap)
+          System.arraycopy(acc, readPos, grown, 0, writePos - readPos)
+          writePos -= readPos
+          readPos = 0
+          acc = grown
+        } else if (acc.size - writePos < chunk.size) {
+          val remaining = writePos - readPos
+          if (remaining > 0) {
+            System.arraycopy(acc, readPos, acc, 0, remaining)
+          }
+          writePos = remaining
+          readPos = 0
+        }
+        System.arraycopy(chunk, 0, acc, writePos, chunk.size)
+        writePos += chunk.size
+
+        while (writePos - readPos >= IPC_HEADER_BYTES) {
+          val view = ByteBuffer.wrap(acc, readPos, IPC_HEADER_BYTES).order(ByteOrder.BIG_ENDIAN)
           val op = view.get()
           val connId = view.getInt()
           val payloadLen = view.getInt()
           if (payloadLen < 0 || payloadLen > MAX_IPC_PAYLOAD_BYTES) {
-            offset = bytes.size
+            readPos = 0
+            writePos = 0
             break
           }
-          if (bytes.size - offset < IPC_HEADER_BYTES + payloadLen) {
+          if (writePos - readPos < IPC_HEADER_BYTES + payloadLen) {
             break
           }
-          val payloadStart = offset + IPC_HEADER_BYTES
-          val payload = bytes.copyOfRange(payloadStart, payloadStart + payloadLen)
-          offset = payloadStart + payloadLen
+          val payloadStart = readPos + IPC_HEADER_BYTES
+          val payload = acc.copyOfRange(payloadStart, payloadStart + payloadLen)
+          readPos = payloadStart + payloadLen
           dispatchEvent(op, connId, payload)
         }
-        if (offset > 0) {
-          val remaining = bytes.copyOfRange(offset, bytes.size)
-          buffer.reset()
-          if (remaining.isNotEmpty()) {
-            buffer.write(remaining)
-          }
+        if (readPos == writePos) {
+          readPos = 0
+          writePos = 0
         }
       }
     } catch (_: Throwable) {
@@ -230,6 +286,10 @@ class OrcaHolepunchP2pModule : Module() {
     const val OP_CLOSE: Byte = 0x04
     const val OP_DESTROY: Byte = 0x05
     const val OP_NETWORK_CHANGED: Byte = 0x06
+    const val OP_WARMUP: Byte = 0x07
+    const val OP_SUSPEND: Byte = 0x08
+    const val OP_RESUME: Byte = 0x09
+    const val OP_SET_RELAY_THROUGH: Byte = 0x0a
 
     const val EVT_OPEN: Byte = 0x11
     const val EVT_TEXT: Byte = 0x12

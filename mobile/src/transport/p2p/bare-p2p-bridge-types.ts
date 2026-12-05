@@ -15,6 +15,9 @@ export type P2PBridgeSocket = MobileE2EEV2Socket & {
 
 export type P2PBridge = {
   isAvailable: () => boolean
+  warmup?: () => void
   dial: (peerPublicKeyB64: string, handlers: P2PSocketEventHandlers) => P2PBridgeSocket
   notifyNetworkChanged: () => void
+  suspend?: () => void
+  resume?: () => void
 }
